@@ -27,6 +27,8 @@ S = {
     "fw": "0.2.0",
     "upd": {"mode": 1, "state": "idle", "msg": "", "checked": None, "progress": None, "available": None, "t": 0, "job": ""},
 }
+DASH = {"weather": False, "calendar": False, "home": False, "status": True, "fahrenheit": False, "lat": 0.0, "lon": 0.0,
+        "place": "", "zone": "", "tz": "UTC0", "links": [], "ha_url": "", "ha_token": "", "entities": ""}
 FEED = {"version": "0.3.0", "date": "2026-12-01", "size": 1214000,
         "notes": "- Dashboards plugin: weather and calendar.\n- Photos: shuffle order."}
 
@@ -93,7 +95,9 @@ def status():
         "refreshing": refreshing(), "next_change": nxt,
         "settings": {k: v for k, v in s.items() if k != "pass"} | {"has_pass": bool(s["pass"])},
         "upd": {k: v for k, v in S["upd"].items() if k not in ("t", "job")} | {"feed": True},
-        "plugins": [{"key": "photos", "title": "Photos", "count": len(n), "cur": S["cur"]}],
+        "plugins": [{"key": "photos", "title": "Photos", "count": len(n), "cur": S["cur"]},
+                    {"key": "dashboard", "title": "Dashboard", "count": -1,
+                     "problem": "Home Assistant: no answer" if DASH["home"] else ""}],
     }
 
 
@@ -110,6 +114,8 @@ def get(path, q):
             with open(p, "rb") as f:
                 return 200, "image/jpeg", f.read()
         return 404, "text/plain", "no preview"
+    if path == "/p/dashboard/config.json":
+        return j({k: v for k, v in DASH.items() if k != "tz"} | {"links": len(DASH["links"]), "ha_token": bool(DASH["ha_token"])})
     if path == "/wifi/scan":
         if "start" in q:
             return j({"running": True})
@@ -140,6 +146,13 @@ def post(path, form):
         if refreshing():
             return j({"ok": False, "msg": "The screen is still refreshing."}, 409)
         n = names()
+        if (f.get("key") or S["settings"]["source"]) == "dashboard":
+            cur = S["cur"]
+            show("Dashboard")
+            S["cur"] = cur
+            S["shown"]["plugin"] = "dashboard"
+            return j({"ok": True})
+        S["shown"]["plugin"] = "photos"
         if not n:
             return j({"ok": False, "msg": "No photos to show."}, 404)
         i = n.index(S["cur"]) if S["cur"] in n else -1
@@ -147,6 +160,34 @@ def post(path, form):
         i = random.randrange(len(n)) if step == "random" else (i - 1) % len(n) if step == "prev" else (i + 1) % len(n)
         show(n[i])
         return j({"ok": True})
+    if path == "/p/dashboard/config":  # the same rules as dashboard.cpp, roughly
+        d = dict(DASH)
+        for k in ("weather", "calendar", "home", "status", "fahrenheit"):
+            if k in f:
+                d[k] = f[k] == "1"
+        for k in ("place", "tz", "zone", "entities"):
+            if k in f:
+                d[k] = f[k]
+        if "lat" in f:
+            d.update(lat=float(f["lat"]), lon=float(f["lon"]))
+        if "links" in f:
+            d["links"] = [x.strip().replace("webcal://", "https://") for x in f["links"].splitlines() if x.strip()]
+            if len(d["links"]) > 3 or not all(x.startswith(("https://", "http://")) for x in d["links"]):
+                return j({"ok": False, "msg": "A calendar link has to start with https:// or webcal://."}, 400)
+        moved = "ha_url" in f and f["ha_url"].rstrip("/") != DASH["ha_url"]
+        if moved:
+            d.update(ha_url=f["ha_url"].rstrip("/"), ha_token="")
+        if f.get("ha_token"):
+            d["ha_token"] = f["ha_token"]
+        if d["weather"] and not d["place"]:
+            return j({"ok": False, "msg": "Choose a place for the weather first."}, 400)
+        if d["calendar"] and not d["links"]:
+            return j({"ok": False, "msg": "Add a calendar link first."}, 400)
+        if d["home"] and not (d["ha_url"] and d["ha_token"] and d["entities"].strip()):
+            return j({"ok": False, "msg": "New Home Assistant address: enter the token again." if moved and DASH["ha_token"]
+                      else "Home Assistant needs an address, a token and at least one entity."}, 400)
+        DASH.update(d)
+        return j({"ok": True, "msg": "Saved."})
     if path == "/p/photos/show":
         if refreshing():
             return j({"ok": False, "msg": "The screen is still refreshing."}, 409)

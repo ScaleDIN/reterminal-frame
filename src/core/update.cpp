@@ -23,8 +23,6 @@
 #include "../webkit.h"
 #include "../version.h"
 
-extern const uint8_t ca_bundle_start[] asm("_binary_certs_x509_crt_bundle_bin_start");
-
 #ifndef UPDATE_FEED_URL
 #define UPDATE_FEED_URL ""
 #endif
@@ -71,7 +69,7 @@ bool updateAvailable() { return g_avail.version.length() && newer(g_avail.versio
 
 // ---------------------------------------------------------------- HTTPS
 static bool httpGet(HTTPClient& h, WiFiClientSecure& c, const String& url) {
-  c.setCACertBundle(ca_bundle_start);
+  c.setCACertBundle(CA_BUNDLE);
   c.setTimeout(15);
   h.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // GitHub sends release files from another host
   h.setUserAgent("reTerminal-frame/" FW_VERSION_STR);  // a literal: tools/release.py finds the version by it

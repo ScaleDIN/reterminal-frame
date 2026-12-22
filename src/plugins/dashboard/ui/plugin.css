@@ -1,0 +1,3 @@
+/* Dashboard plugin */
+.ctl label.da-w{display:block}.da-w textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:13px/1.4 ui-monospace,Consolas,monospace;resize:vertical;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+#daHitsL[hidden]{display:none}#daFind{width:100%;max-width:none;box-sizing:border-box}

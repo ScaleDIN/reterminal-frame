@@ -53,6 +53,17 @@ void touch();            // web activity: keeps the device awake a little longer
 bool timeKnown();
 uint32_t nowUtc();
 
+// Network, for Plugin::fetch().
+bool online();                   // joined a Wi-Fi network (not the setup hotspot)
+const char* offlineReason();     // why not, for people
+extern const uint8_t CA_BUNDLE[] asm("_binary_certs_x509_crt_bundle_bin_start");  // for WiFiClientSecure
+
+struct Power {
+  int percent;    // rough, -1 = no battery
+  bool charging;
+};
+Power power();
+
 // Ask for a new screen (runs in the display task; returns at once). key empty = the scheduled source.
 void requestShow(const String& key, Step step);
 bool refreshing();

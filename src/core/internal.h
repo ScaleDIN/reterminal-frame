@@ -19,6 +19,7 @@ SPIClass& beginPanel();
 bool mountSd(SPIClass& spi);
 void unmountSd();
 
+Plugin* scheduledPlugin();
 bool showNow(const String& key, Step step);  // synchronous
 void showMessage(const String& title, const String& body);
 void startDisplayTask();
@@ -40,6 +41,8 @@ struct NetState {
 };
 const NetState& net();
 void startNetwork();
+void quickNetwork();  // quick wake: join the saved network and set the clock, nothing else
+void networkOff();
 void startWeb();
 void handleWeb();
 uint32_t awakeLeftS();

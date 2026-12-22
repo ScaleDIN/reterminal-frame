@@ -2,7 +2,8 @@
  * reTerminal E1004 frame: core service + plugins (see src/core/plugin.h).
  *
  * Two ways it runs:
- *   Quick wake  (timer, or a short button press): show the next screen, deep-sleep again. No Wi-Fi.
+ *   Quick wake  (timer, or a short button press): show the next screen, deep-sleep again. Wi-Fi only if the
+ *               plugin needs it (Plugin::needsNetwork), and only while fetching.
  *   Awake       (power-on/reset, a button held ~2 s, or "always on"): Wi-Fi + web page for awake_min minutes
  *               (page activity extends it), changing screens on schedule and on the buttons, then deep sleep.
  *
@@ -21,10 +22,21 @@ const char* FW_VERSION = FW_VERSION_STR;
 const char* FW_BUILD = __DATE__ " " __TIME__;
 
 static uint32_t g_lastChangeMs = 0;
+static uint32_t g_againS = UINT32_MAX;  // the plugin's own wish at the last change (e.g. midnight)
+static uint32_t periodS() { return min<uint32_t>(settings().interval_min * 60, g_againS); }
+static void changed() {
+  g_lastChangeMs = millis();
+  g_againS = UINT32_MAX;
+}
 uint32_t nextChangeS() {
-  const uint32_t period = settings().interval_min * 60000UL;
-  const uint32_t since = millis() - g_lastChangeMs;
-  return since >= period ? 0 : (period - since) / 1000;
+  const uint32_t since = (millis() - g_lastChangeMs) / 1000;
+  if (g_againS == UINT32_MAX) {  // asked until it knows: after power-on the clock takes a moment
+    Plugin* p = scheduledPlugin();
+    const uint32_t s = p ? p->showAgainS() : UINT32_MAX;
+    if (s != UINT32_MAX) g_againS = since + s;
+  }
+  const uint32_t period = periodS();
+  return since >= period ? 0 : period - since;
 }
 }  // namespace core
 
@@ -49,7 +61,7 @@ static void pollButtons() {
   touch();
   const Step st = (pressed & 2) ? Step::Prev : (pressed & 4) ? Step::Random : Step::Next;
   requestShow("", st);
-  g_lastChangeMs = millis();
+  changed();
 }
 
 void setup() {
@@ -89,8 +101,11 @@ void setup() {
   for (size_t i = 0; i < pluginCount(); ++i) plugin(i)->begin();
 
   if (!awake) {  // quick wake
+    Plugin* p = scheduledPlugin();
+    if (p && p->needsNetwork()) quickNetwork();
     showNow("", step);
-    sleepFor(settings().interval_min * 60);
+    changed();
+    sleepFor(nextChangeS());
   }
 
   // Awake: Wi-Fi and the page.
@@ -108,7 +123,7 @@ void setup() {
   } else {
     requestShow("", step);  // always on, woken by timer or button
   }
-  g_lastChangeMs = millis();
+  changed();
 }
 
 void loop() {
@@ -118,7 +133,7 @@ void loop() {
 
   if (!refreshing() && nextChangeS() == 0) {
     requestShow("", Step::Next);
-    g_lastChangeMs = millis();
+    changed();
   }
 
   const bool stayUp = stayAwake() && !sleepRequested();

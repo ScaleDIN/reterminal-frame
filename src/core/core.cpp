@@ -130,11 +130,34 @@ static void pushToPanel() {
   LOG.printf("[epd] refresh %lu ms\n", (unsigned long)g_shown.refresh_ms);
 }
 
+Plugin* scheduledPlugin() {
+  Plugin* p = findPlugin(settings().source);
+  return p ? p : findPlugin("photos");
+}
+
+static void fetchFor(Plugin* p) {
+  struct Job { Plugin* p; TaskHandle_t caller; } job{p, xTaskGetCurrentTaskHandle()};
+  auto run = [](void* a) {
+    Job& j = *(Job*)a;
+    j.p->fetch();
+    xTaskNotifyGive(j.caller);
+    vTaskDelete(nullptr);
+  };
+  if (xTaskCreatePinnedToCore(run, "fetch", 16384, &job, 1, nullptr, 0) == pdPASS) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+  else LOG.println("[show] no memory to fetch");
+}
+
+static QueueHandle_t g_queue = nullptr;  // the display task's; none on a quick wake
+
 bool showNow(const String& key, Step step) {
-  Plugin* p = findPlugin(key.length() ? key : settings().source);
-  if (!p) p = plugin(0);
+  Plugin* p = key.length() ? findPlugin(key) : scheduledPlugin();
+  if (!p) p = scheduledPlugin();
   if (!p) return false;
   g_busy = true;
+  if (p->needsNetwork()) {
+    fetchFor(p);
+    if (!g_queue) networkOff();  // quick wake: the refresh takes far longer than the fetching did
+  }
   epaper.setRotation(0);
   String what;
   bool ok = p->render(epaper, step, what);
@@ -188,7 +211,6 @@ struct Req {
   Step step;
   bool message;
 };
-static QueueHandle_t g_queue = nullptr;
 static String g_msgTitle, g_msgBody;
 
 static void displayTask(void*) {

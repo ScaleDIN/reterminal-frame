@@ -2,7 +2,7 @@
 
 Custom firmware for the Seeed reTerminal E1004 (ESP32-S3, 13.3" Spectra 6 colour ePaper, 1200×1600):
 a **core service** (Wi-Fi, web page, SD card, panel, schedule, sleep) with **plugins** that decide what the
-screen shows. The first plugin is **Photos**; dashboards and others plug in the same way.
+screen shows: **Photos** and **Dashboard** so far; others plug in the same way.
 
 ## Using it
 
@@ -14,12 +14,28 @@ screen shows. The first plugin is **Photos**; dashboards and others plug in the 
    dithers them to the 6 inks (Floyd–Steinberg against the inks' real colours), shows exactly what the panel will
    show, and uploads the ready frame. Nothing is decoded or dithered on the device.
 
+4. **Dashboard:** date, weather, calendar, Home Assistant values and a status line, whichever you switch on. Set it
+   up on its tab, then choose it under *Show* on the Overview (or *Use it on the schedule*).
+
+### Dashboard
+
+- **Weather** comes from open-meteo.com (no account). It gets the place, rounded to about a kilometre.
+- **Calendar:** up to 3 private iCal links (Google *Secret address in iCal format*, a published iCloud or Outlook
+  calendar), the next 14 days, with repeating events. Not understood: `RDATE`, `BYWEEKNO` and `BYYEARDAY` rules.
+- **Home Assistant:** up to 8 entities, read with a long-lived access token. Over `http://` the token crosses your
+  network unencrypted.
+- Links and token are stored unencrypted in the frame's flash and never shown on the page again. Set a password under
+  **Setup** so nobody else on the network can change the settings.
+- If something can't be reached, the last values stay on the screen and the bottom line says what is wrong.
+- The fonts cover Latin letters only: Chinese, Japanese, Cyrillic, emoji and so on show as small boxes.
+
 ### Power
 
 - **Awake** (Wi-Fi + page): after power-on, after holding any button 2 s, and while on USB power if
   *Stay awake* is *Auto* (the default). Page activity keeps it awake; then it sleeps.
 - **Asleep**: wakes on the schedule (*Change every*) or a short button press, shows the next screen in one
-  refresh, sleeps again. No Wi-Fi, so it lasts months on the battery.
+  refresh, sleeps again. Photos need no Wi-Fi for that, so it lasts months on the battery; the dashboard joins the
+  Wi-Fi for a few seconds each time (and once just after midnight, for the date), which costs more.
 - Buttons: right = next, left = previous, refresh = random.
 
 ## Building
@@ -33,6 +49,9 @@ pio device monitor                # logs on the USB serial bridge, 115200
 Work on the page without hardware: `python tools/build_ui.py --serve` → http://localhost:8765/ (a simulated
 frame; uploads land in `build/mock_sd/photos/`, and `python tools/e6_to_png.py <file>.e6` shows one as the
 panel will).
+
+Test the dashboard without hardware: `python tools/dash_test.py` compiles its own parsing and drawing code on the PC,
+checks the calendar and time zones, and draws the screen into `build/dash_test/`. `tools/make_fonts.py` makes its fonts.
 
 Offline / bulk conversion: `python tools/convert.py <photos> <SD card>/photos` (same output as the page).
 
@@ -84,7 +103,7 @@ To release:
 | `ui/` | Core page (`body.html`, `device.js`, `device.css`), vendored device-web-ui kit (v16), `mock_data.py` |
 | `src/core/update.cpp`, `src/version.h`, `CHANGES.md` | Online updates, the version, release notes |
 | `certs/` | Root certificates for HTTPS (made with the Arduino core's `gen_crt_bundle.py`) |
-| `tools/` | `build_ui.py`, `release.py`, `convert.py`, `calibrate.py`, `e6_to_png.py`, `embed_ui.py` (vendored) |
+| `tools/` | `build_ui.py`, `release.py`, `convert.py`, `calibrate.py`, `dash_test.py`, `make_fonts.py`, `e6_to_png.py`, `embed_ui.py` (vendored) |
 
 ### Writing a plugin
 
@@ -97,6 +116,7 @@ under `/p/<key>/`, and a tab. Rebuild the page with `tools/build_ui.py`.
 - Everything runs only in the compiler and the simulated page so far.
 - USB-power detection reads the SY6974B charger (I2C 0x6B, status register 0x08). The registers match its
   datasheet, but it hasn't run on the board yet. If the charger doesn't answer, *Auto* behaves like *sleep*; use *Always* meanwhile.
+- The dashboard's downloads (HTTPS, memory use), the short Wi-Fi join on a timed wake and what it costs in battery.
 - Which physical button is KEY0/1/2 (GPIO 3/4/5 per the schematic).
 - `POWER_EN` (GPIO46) appears in the schematic's power-switch circuit; the firmware doesn't drive it, like
   Seeed's examples.

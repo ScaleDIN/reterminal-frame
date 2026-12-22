@@ -6,6 +6,7 @@
 #include <Preferences.h>
 #include <Update.h>
 #include <SD.h>
+#include "esp_sntp.h"
 #include "../webkit.h"
 #include "../web_page.h"
 
@@ -80,6 +81,44 @@ void startNetwork() {
   if (MDNS.begin(settings().host.c_str())) MDNS.addService("http", "tcp", 80);
   LOG.printf("[wifi] %s %s  http://%s.local/\n", g_net.sta ? "joined" : "hotspot", g_net.ip.c_str(),
              settings().host.c_str());
+}
+
+bool online() { return WiFi.status() == WL_CONNECTED; }
+
+static const char* g_offline = "No Wi-Fi";
+const char* offlineReason() { return g_offline; }
+
+void quickNetwork() {
+  Preferences p;
+  p.begin("net", true);
+  const String ssid = p.getString("ssid", ""), pass = p.getString("pass", "");
+  p.end();
+  if (ssid.isEmpty()) {
+    g_offline = "Wi-Fi isn't set up";
+    return;
+  }
+  const uint32_t t0 = millis();
+  WiFi.persistent(false);
+  WiFi.setHostname(settings().host.c_str());
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(ssid.c_str(), pass.c_str());
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(50);
+  if (!online()) {
+    g_offline = "Couldn't join the Wi-Fi";
+    LOG.println("[wifi] quick join failed");
+    return;
+  }
+  // The clock drifts by minutes in deep sleep, so ask every time.
+  sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  const uint32_t t1 = millis();
+  while (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && millis() - t1 < 5000) delay(20);
+  LOG.printf("[wifi] quick join %lu ms, clock %s\n", (unsigned long)(t1 - t0), timeKnown() ? "set" : "unknown");
+}
+
+void networkOff() {
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
 }
 
 // ---------------------------------------------------------------- JSON helpers

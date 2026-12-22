@@ -40,6 +40,15 @@ class Plugin {
   // `what` = short description of what is shown (for the page). Return false if there is nothing to show.
   virtual bool render(TFT_eSprite& canvas, core::Step step, String& what) = 0;
 
+  // Content from the network: return true, and fetch() runs right before every render(), in a task of its own with
+  // enough stack for HTTPS. On a quick wake the core joins the saved Wi-Fi first and switches it off afterwards.
+  // Without a connection (core::online() is false) fetch() still runs: show what is left from last time.
+  virtual bool needsNetwork() { return false; }
+  virtual void fetch() {}
+
+  // Wants to be shown again after this many seconds at most (e.g. at midnight, for the date).
+  virtual uint32_t showAgainS() { return UINT32_MAX; }
+
   // Extra JSON fields for /status.json (inside this plugin's object), e.g. "\"count\":12". Without braces.
   virtual String statusJson() { return String(); }
 };

@@ -7,12 +7,15 @@
 namespace core {
 
 float batteryV() {
+  static SemaphoreHandle_t m = xSemaphoreCreateMutex();  // the page and a plugin may ask at the same time
+  xSemaphoreTake(m, portMAX_DELAY);
   pinMode(PIN_BAT_EN, OUTPUT);
   digitalWrite(PIN_BAT_EN, HIGH);
   delay(10);
   uint32_t mv = 0;
   for (int i = 0; i < 8; ++i) mv += analogReadMilliVolts(PIN_BAT_ADC);
   digitalWrite(PIN_BAT_EN, LOW);
+  xSemaphoreGive(m);
   float v = (mv / 8) * 2 / 1000.0f;  // 1:2 divider
   return v > 2.5f ? v : NAN;           // ~0 without a battery
 }
@@ -57,6 +60,11 @@ int usbPower() {
 int chargeState() {
   const int r = readChargerStatus();
   return r < 0 ? -1 : (r >> 3) & 3;
+}
+
+Power power() {
+  const int c = chargeState();
+  return {batteryPct(batteryV()), c == 1 || c == 2};
 }
 
 bool stayAwake() {
