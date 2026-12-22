@@ -36,6 +36,23 @@ panel will).
 
 Offline / bulk conversion: `python tools/convert.py <photos> <SD card>/photos` (same output as the page).
 
+## Calibrating the ink colours
+
+The dithering table (`INKS`) holds typical colours until your own panel is measured. You need a camera that shoots
+RAW and a neutral reference (grey card, or white PTFE), plus Python with `numpy pillow scipy rawpy`.
+
+1. `python tools/calibrate.py pattern`, copy `build/calibration/ink_test.e6` to `/photos` on the SD card, show it,
+   and set *Change every* long enough that it stays up.
+2. Lay the reference flat over the cross in the middle. Use one daylight-like light (window or flash) from about
+   45° to the side, with no reflections in the panel.
+3. Shoot square on with all four ring marks in the picture: lossless compressed or uncompressed RAW, lowest ISO,
+   nothing overexposed. Take two or three, moving the light to the other side for one.
+4. `python tools/calibrate.py measure <photos>` prints the colours next to the current ones (`--ref 0.98` for PTFE)
+   and saves a picture per photo showing what it sampled. Add `--write` to put them in `convert.py` and
+   `plugin.js`, then run `tools/build_ui.py` and flash.
+
+Photos already on the card keep the dithering they were made with; add them again to use the new colours.
+
 ## Updates and releases
 
 The frame updates itself from this repository's GitHub releases, the same scheme as the Alpaca hub:
@@ -67,7 +84,7 @@ To release:
 | `ui/` | Core page (`body.html`, `device.js`, `device.css`), vendored device-web-ui kit (v16), `mock_data.py` |
 | `src/core/update.cpp`, `src/version.h`, `CHANGES.md` | Online updates, the version, release notes |
 | `certs/` | Root certificates for HTTPS (made with the Arduino core's `gen_crt_bundle.py`) |
-| `tools/` | `build_ui.py`, `release.py`, `convert.py`, `e6_to_png.py`, `embed_ui.py` (vendored) |
+| `tools/` | `build_ui.py`, `release.py`, `convert.py`, `calibrate.py`, `e6_to_png.py`, `embed_ui.py` (vendored) |
 
 ### Writing a plugin
 
@@ -83,4 +100,5 @@ under `/p/<key>/`, and a tab. Rebuild the page with `tools/build_ui.py`.
 - Which physical button is KEY0/1/2 (GPIO 3/4/5 per the schematic).
 - `POWER_EN` (GPIO46) appears in the schematic's power-switch circuit; the firmware doesn't drive it, like
   Seeed's examples.
-- Ink colours in the dithering palette (`INKS` in `plugin.js` and `convert.py`): tune if the panel differs.
+- Ink colours in the dithering palette (`INKS` in `plugin.js` and `convert.py`): typical values so far; measure them with
+  `tools/calibrate.py`, which has only been tried on simulated photos.
