@@ -28,9 +28,10 @@ int batteryPct(float v) {
   return 100;
 }
 
-// SY6974B charger on I2C0 (schematic: SDA GPIO19, SCL GPIO20, /INT GPIO47). Register layout as the BQ25601
-// family it follows: REG08 status, bit 2 PG_STAT (input power good), bits 4:3 CHRG_STAT.
-// Not yet checked on hardware: if the chip doesn't answer, everything reports "unknown" and Auto means "sleep".
+// SY6974B charger on I2C0 (schematic: SDA GPIO19, SCL GPIO20, /INT GPIO47). Address and REG08
+// layout per the SY6974B datasheet (rev 0.9): bit 2 PG_STAT (input power good), bits 4:3 CHRG_STAT.
+// GPIO19/20 are also the native USB pads; Wire.begin() releases them.
+// Not yet run on hardware: if the chip doesn't answer, everything reports "unknown" and Auto means "sleep".
 static constexpr uint8_t CHG_ADDR = 0x6B;
 static int readChargerStatus() {
   static SemaphoreHandle_t m = xSemaphoreCreateMutex();

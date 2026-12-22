@@ -78,8 +78,8 @@ under `/p/<key>/`, and a tab. Rebuild the page with `tools/build_ui.py`.
 ## Not yet checked on hardware
 
 - Everything runs only in the compiler and the simulated page so far.
-- USB-power detection reads the SY6974B charger (I2C 0x6B, status register 0x08, BQ25601 layout). If that's
-  wrong, *Auto* behaves like *sleep*; use *Always* meanwhile.
+- USB-power detection reads the SY6974B charger (I2C 0x6B, status register 0x08). The registers match its
+  datasheet, but it hasn't run on the board yet. If the charger doesn't answer, *Auto* behaves like *sleep*; use *Always* meanwhile.
 - Which physical button is KEY0/1/2 (GPIO 3/4/5 per the schematic).
 - `POWER_EN` (GPIO46) appears in the schematic's power-switch circuit; the firmware doesn't drive it, like
   Seeed's examples.
